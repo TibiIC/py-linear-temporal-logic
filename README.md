@@ -10,7 +10,7 @@ A Python library for representing and parsing Linear Temporal Logic (LTL) formul
 ## Installation
 Install the library using pip:
 ```bash
-pip install py-ltl
+pip install -i https://test.pypi.org/simple/ py-ltl==0.1.0
 ```
 
 ## Usage
