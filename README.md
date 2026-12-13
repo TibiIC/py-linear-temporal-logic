@@ -1,14 +1,15 @@
-# pyltl
+# ltlkit
 
 A Python library for representing, parsing and formatting Linear Temporal Logic (LTL) formulas.
 
 ## Installation
 
 ```bash
-pip install pyltl
+pip install ltlkit
 ```
 
-The package installs as `pyltl` and is imported as `py_ltl`.
+The package installs as `ltlkit` and is imported as `py_ltl`. The source is at
+[TibiIC/py-linear-temporal-logic](https://github.com/TibiIC/py-linear-temporal-logic).
 
 ## Usage
 
