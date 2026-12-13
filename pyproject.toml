@@ -1,3 +1,31 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyltl"
+version = "0.1.0"
+description = "Representing, parsing and formatting Linear Temporal Logic (LTL) formulas."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tiberiu-Andrei Georgescu", email = "tibi.geo@ic.ac.uk" }]
+requires-python = ">=3.8"
+dependencies = ["pyparsing>=3.0"]
+keywords = ["LTL", "linear temporal logic", "temporal logic", "formal methods", "parser"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/TibiIC/py-linear-temporal-logic"
+Source = "https://github.com/TibiIC/py-linear-temporal-logic"
+
+[tool.setuptools]
+packages = ["py_ltl"]

@@ -1,3 +1,4 @@
 include README.md
 include LICENSE
-recursive-include test *.py  # Include all Python files in the `tests` folder
+# The tests go in the source distribution only, not in the wheel.
+recursive-include test *.py

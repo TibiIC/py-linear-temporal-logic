@@ -2,7 +2,7 @@ import unittest
 from py_ltl.formula import LTLFormula
 from py_ltl.string_parser import LTLStringParser
 from py_ltl.formula import (
-    AtomicProposition, Not, And, Or, Until, Next, Globally, Eventually
+    AtomicProposition, Not, And, Or, Until, Next, Globally, Eventually, Implies, Prev, Top, Bottom
 )
 
 
@@ -91,6 +91,46 @@ class TestLTLStringParser(unittest.TestCase):
 
         with self.assertRaises(Exception):
             LTLFormula.parse("()", self.parser)  # Empty brackets
+
+    def assertParsesTo(self, text, expected):
+        self.assertEqual(str(LTLFormula.parse(text, self.parser)), str(expected))
+
+    def test_precedence(self):
+        """∧ binds tighter than ∨, which binds tighter than →; unary operators bind tightest."""
+        p, q, r = AtomicProposition("p"), AtomicProposition("q"), AtomicProposition("r")
+        self.assertParsesTo("p ∨ q ∧ r", Or(p, And(q, r)))
+        self.assertParsesTo("p ∧ q → r", Implies(And(p, q), r))
+        self.assertParsesTo("¬p ∧ q", And(Not(p), q))
+        self.assertParsesTo("p U q ∧ r", And(Until(p, q), r))
+
+    def test_chains(self):
+        """∧ and ∨ chains associate to the left; U and → to the right; no operand is dropped."""
+        p, q, r = AtomicProposition("p"), AtomicProposition("q"), AtomicProposition("r")
+        self.assertParsesTo("p ∧ q ∧ r", And(And(p, q), r))
+        self.assertParsesTo("p ∨ q ∨ r", Or(Or(p, q), r))
+        self.assertParsesTo("p U q U r", Until(p, Until(q, r)))
+        self.assertParsesTo("p → q → r", Implies(p, Implies(q, r)))
+
+    def test_nested_unary(self):
+        p = AtomicProposition("p")
+        self.assertParsesTo("¬◯p", Not(Next(p)))
+        self.assertParsesTo("□◇p", Globally(Eventually(p)))
+        self.assertParsesTo("P p", Prev(p))
+
+    def test_constants(self):
+        self.assertIsInstance(LTLFormula.parse("⊤", self.parser), Top)
+        self.assertIsInstance(LTLFormula.parse("⊥", self.parser), Bottom)
+        self.assertParsesTo("⊤ ∧ ⊥", And(Top(), Bottom()))
+
+    def test_identifiers(self):
+        """Identifiers may contain digits and underscores; U and P alone are operators, inside a name they are not."""
+        parsed = LTLFormula.parse("door_open U x1", self.parser)
+        self.assertIsInstance(parsed, Until)
+        self.assertEqual(parsed.left.name, "door_open")
+        self.assertEqual(parsed.right.name, "x1")
+        self.assertEqual(LTLFormula.parse("Pq", self.parser).name, "Pq")
+        with self.assertRaises(Exception):
+            LTLFormula.parse("U", self.parser)
 
 
 if __name__ == "__main__":

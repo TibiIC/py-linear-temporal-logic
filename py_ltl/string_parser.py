@@ -1,75 +1,67 @@
-from pyparsing import Word, alphas, opAssoc, infixNotation
+from functools import reduce
+
+from pyparsing import Keyword, Literal, MatchFirst, Regex, infix_notation, OpAssoc
 
 from py_ltl.formula import AtomicProposition, Not, And, Implies, Or, Until, Next, Globally, Eventually, Prev, Top, \
     Bottom
 from py_ltl.parser import ILTLParser
 
+# Letters used as operators cannot also be atomic propositions.
+RESERVED = {"U", "P"}
+
+UNARY = {"¬": Not, "◯": Next, "P": Prev, "□": Globally, "◇": Eventually}
+
 
 class LTLStringParser(ILTLParser):
-    """Parser for LTL formulas from strings using pyparsing."""
+    """
+    Parser for LTL formulas from strings using pyparsing.
+
+    Atomic propositions are identifiers (letters, digits and underscores, not starting with a digit), other than
+    the operator letters U and P. ⊤ and ⊥ are the constants true and false. From the tightest binding to the
+    loosest, the operators are the unary ¬, ◯ (next), P (previous), □ (globally) and ◇ (eventually); U (until,
+    right-associative); ∧ and ∨ (left-associative); and → (right-associative). Parentheses group as usual.
+    """
 
     def __init__(self):
-        # Define atomic propositions (single-letter variables)
-        self.operand = Word(alphas).setParseAction(self._parse_atomic)
+        reserved = "|".join(sorted(RESERVED))
+        identifier = Regex(rf"(?!(?:{reserved})(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*")
+        operand = (Literal("⊤").set_parse_action(lambda: Top())
+                   | Literal("⊥").set_parse_action(lambda: Bottom())
+                   | identifier.set_parse_action(self._parse_atomic))
 
-        # Define operators
-        self.operators = [
-            # (op, precedence, associativity, function)
-            ("⊤", 0, opAssoc.LEFT, self._parse_top),  # True
-            ("⊥", 0, opAssoc.LEFT, self._parse_bottom),  # False
-            ("¬", 1, opAssoc.RIGHT, self._parse_not),
-            ("∧", 2, opAssoc.LEFT, self._parse_and),
-            ("∨", 2, opAssoc.LEFT, self._parse_or),
-            ("→", 2, opAssoc.RIGHT, self._parse_implies),  # Not implemented yet
-            ("◯", 1, opAssoc.RIGHT, self._parse_next),
-            ("P", 2, opAssoc.LEFT, self._parse_prev),
-            ("□", 1, opAssoc.RIGHT, self._parse_globally),
-            ("◇", 1, opAssoc.RIGHT, self._parse_eventually),
-            ("U", 2, opAssoc.LEFT, self._parse_until),
-        ]
+        unary_op = MatchFirst([Keyword(op) if op.isalpha() else Literal(op) for op in UNARY])
+        self.expression = infix_notation(operand, [
+            (unary_op, 1, OpAssoc.RIGHT, self._parse_unary),
+            (Keyword("U"), 2, OpAssoc.RIGHT, self._parse_until),
+            (Literal("∧"), 2, OpAssoc.LEFT, self._fold(And)),
+            (Literal("∨"), 2, OpAssoc.LEFT, self._fold(Or)),
+            (Literal("→"), 2, OpAssoc.RIGHT, self._parse_implies),
+        ])
 
-        # Define the grammar using infix notation
-        self.expression = infixNotation(
-            self.operand,
-            [(op, num, assoc, fn) for op, num, assoc, fn in self.operators]
-        )
-
-    def _parse_top(self, tokens):
-        return Top()
-
-    def _parse_bottom(self, tokens):
-        return Bottom()
-
-    def _parse_atomic(self, tokens):
+    @staticmethod
+    def _parse_atomic(tokens):
         return AtomicProposition(tokens[0])
 
-    def _parse_not(self, tokens):
-        return Not(tokens[0][1])
+    @staticmethod
+    def _parse_unary(tokens):
+        op, operand = tokens[0]
+        return UNARY[op](operand)
 
-    def _parse_and(self, tokens):
-        return And(tokens[0][0], tokens[0][2])
+    @staticmethod
+    def _fold(cls):
+        # A left-associative chain a ∧ b ∧ c arrives as one group [a, ∧, b, ∧, c].
+        return lambda tokens: reduce(cls, tokens[0][2::2], tokens[0][0])
 
-    def _parse_implies(self, tokens):
-        return Implies(tokens[0][0], tokens[0][2])
+    @staticmethod
+    def _parse_until(tokens):
+        left, _, right = tokens[0]
+        return Until(left, right)
 
-    def _parse_or(self, tokens):
-        return Or(tokens[0][0], tokens[0][2])
-
-    def _parse_until(self, tokens):
-        return Until(tokens[0][0], tokens[0][2])
-
-    def _parse_next(self, tokens):
-        return Next(tokens[0][1])
-
-    def _parse_prev(self, tokens):
-        return Prev(tokens[0][1])
-
-    def _parse_globally(self, tokens):
-        return Globally(tokens[0][1])
-
-    def _parse_eventually(self, tokens):
-        return Eventually(tokens[0][1])
+    @staticmethod
+    def _parse_implies(tokens):
+        left, _, right = tokens[0]
+        return Implies(left, right)
 
     def parse(self, expression: str):
         """Parse a string into an LTL formula object."""
-        return self.expression.parseString(expression, parseAll=True)[0]
+        return self.expression.parse_string(expression, parse_all=True)[0]
